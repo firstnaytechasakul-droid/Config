@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Werewolf Game Manager</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-app-compat.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-database-compat.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f0f23);
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 30px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .header h1 {
+            font-size: 3em;
+            margin-bottom: 15px;
+            background: linear-gradient(45deg, #ff6b6b, #ffd93d, #6bcf7f);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .firebase-setup {
+            background: rgba(255, 107, 107, 0.2);
+            border: 2px solid #ff6b6b;
+            padding: 30px;
+            border-radius: 20px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .firebase-setup h2 {
+            color: #ff6b6b;
+            margin-bottom: 20px;
+        }
+
+        .firebase-setup textarea {
+            width: 100%;
+            min-height: 200px;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            margin: 15px 0;
+        }
+
+        .firebase-setup input {
+            width: 100%;
+            max-width: 400px;
+            padding: 15px;
+            margin: 10px;
+            border: none;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            text-align: center;
+        }
+
+        .main-menu {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .menu-card {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            border: 2px solid transparent;
+        }
+
+        .menu-card:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .menu-card.player {
+            border-color: #4ecdc4;
+        }
+
+        .menu-card.admin {
+            border-color: #ff6b6b;
+        }
+
+        .menu-card h2 {
+            font-size: 2em;
+            margin-bottom: 15px;
+        }
+
+        .menu-card.player h2 {
+            color: #4ecdc4;
+        }
+
+        .menu-card.admin h2 {
+            color: #ff6b6b;
+        }
+
+        .menu-card p {
+            font-size: 1.1em;
+            opacity: 0.8;
+            line-height: 1.6;
+        }
+
+        .player-view, .admin-view {
+            display: none;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 40px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .input-section {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .player-input {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .player-input input {
+            padding: 15px 20px;
+            font-size: 18px;
+            border: none;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            min-width: 250px;
+            text-align: center;
+        }
+
+        .player-input input::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+            min-width: 150px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #4ecdc4, #44a08d);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(78, 205, 196, 0.4);
+        }
+
+        .btn-danger {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a52);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(255, 107, 107, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .ability-section {
+            text-align: center;
+            margin: 40px 0;
+            display: none;
+        }
+
+        .ability-section.active {
+            display: block;
+        }
+
+        .ability-section h2 {
+            color: #4ecdc4;
+            margin-bottom: 20px;
+            font-size: 2.2em;
+        }
+
+        .ability-btn {
+            background: linear-gradient(45deg, #ffd93d, #ff9a56);
+            color: #333;
+            font-size: 24px;
+            font-weight: bold;
+            padding: 20px 40px;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+            min-width: 200px;
+            box-shadow: 0 5px 15px rgba(255, 217, 61, 0.3);
+        }
+
+        .ability-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(255, 217, 61, 0.5);
+        }
+
+        .ability-btn:disabled {
+            background: #666;
+            color: #999;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .admin-panel {
+            background: rgba(255, 107, 107, 0.1);
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255, 107, 107, 0.3);
+        }
+
+        .admin-panel h2 {
+            color: #ff6b6b;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 2em;
+        }
+
+        .notification {
+            background: rgba(78, 205, 196, 0.2);
+            border: 1px solid #4ecdc4;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+            animation: slideIn 0.5s ease-out;
+        }
+
+        .notification.new {
+            background: rgba(255, 217, 61, 0.3);
+            border-color: #ffd93d;
+            box-shadow: 0 0 20px rgba(255, 217, 61, 0.5);
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .player-info {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .player-name {
+            font-size: 1.8em;
+            color: #4ecdc4;
+            margin-bottom: 10px;
+        }
+
+        .back-btn {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+
+        .back-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .admin-password {
+            background: rgba(255, 107, 107, 0.2);
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .admin-password input {
+            padding: 12px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            margin: 10px;
+            text-align: center;
+        }
+
+        .empty-state {
+            text-align: center;
+            opacity: 0.7;
+            padding: 40px;
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(255, 217, 61, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(255, 217, 61, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(255, 217, 61, 0);
+            }
+        }
+
+        .status {
+            text-align: center;
+            padding: 10px;
+            border-radius: 10px;
+            margin: 10px 0;
+        }
+
+        .status.connected {
+            background: rgba(108, 207, 127, 0.2);
+            border: 1px solid #6bcf7f;
+            color: #6bcf7f;
+        }
+
+        .status.disconnected {
+            background: rgba(255, 107, 107, 0.2);
+            border: 1px solid #ff6b6b;
+            color: #ff6b6b;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #4ecdc4;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .menu-card {
+                padding: 30px 20px;
+            }
+            
+            .player-input {
+                flex-direction: column;
+            }
+            
+            .player-input input {
+                min-width: 200px;
+            }
+
+            .firebase-setup {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Firebase Setup -->
+        <div id="firebaseSetup" class="firebase-setup">
+            <h2>🔧 ตั้งค่า Firebase</h2>
+            <p style="margin-bottom: 20px;">เพื่อให้เว็บทำงานแบบออนไลน์ได้ ต้องตั้งค่า Firebase ก่อน</p>
+            
+            <div style="text-align: left; margin: 20px 0;">
+                <h3 style="color: #ffd93d; margin-bottom: 10px;">📋 วิธีตั้งค่า:</h3>
+                <ol style="line-height: 1.8; padding-left: 20px;">
+                    <li>ไปที่ <a href="https://console.firebase.google.com" target="_blank" style="color: #4ecdc4;">Firebase Console</a></li>
+                    <li>สร้าง Project ใหม่</li>
+                    <li>เลือก "Realtime Database" และตั้งค่าเป็น "Test mode"</li>
+                    <li>ไปที่ Project Settings > General > Your apps</li>
+                    <li>คลิก "Web app" และคัดลอก config มาใส่ด้านล่าง</li>
+                </ol>
+            </div>
+
+            <textarea id="firebaseConfig" placeholder='วาง Firebase Config ที่นี่ เช่น:
+{
+  "apiKey": "your-api-key",
+  "authDomain": "your-project.firebaseapp.com",
+  "databaseURL": "https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app",
+  "projectId": "your-project",
+  "storageBucket": "your-project.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef123456"
+}'></textarea>
+
+            <br>
+            <button class="btn btn-primary" onclick="setupFirebase()">เชื่อมต่อ Firebase</button>
+            
+            <div id="connectionStatus" class="status disconnected" style="margin-top: 20px;">
+                ❌ ยังไม่ได้เชื่อมต่อ Firebase
+            </div>
+        </div>
+
+        <!-- Main Menu -->
+        <div id="mainMenu" class="hidden">
+            <div class="header">
+                <h1>🐺 Werewolf Game</h1>
+                <p>เกมหมาป่าออนไลน์สำหรับเล่นกับเพื่อน</p>
+                <div class="status connected">
+                    ✅ เชื่อมต่อ Firebase สำเร็จ
+                </div>
+            </div>
+
+            <div class="main-menu">
+                <div class="menu-card player" onclick="showPlayerJoin()">
+                    <h2>👥 เข้าร่วมเกม</h2>
+                    <p>สำหรับผู้เล่นที่ต้องการเข้าร่วมเกมหมาป่า<br>
+                    ใส่ชื่อและเล่นได้เลย!</p>
+                </div>
+
+                <div class="menu-card admin" onclick="showAdminLogin()">
+                    <h2>🎮 แอดมิน</h2>
+                    <p>สำหรับผู้ดำเนินเกม (GM)<br>
+                    ดูการใช้ความสามารถของผู้เล่นทุกคน</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Player Join -->
+        <div id="playerJoin" class="player-view">
+            <button class="back-btn" onclick="backToMenu()">← กลับ</button>
+            
+            <div class="input-section">
+                <h2>👥 เข้าร่วมเกม</h2>
+                <p style="margin-bottom: 30px;">ใส่ชื่อของคุณเพื่อเข้าร่วมเกม</p>
+                
+                <div class="player-input">
+                    <input type="text" id="playerName" placeholder="ใส่ชื่อของคุณ" maxlength="20">
+                    <button class="btn btn-primary" onclick="joinGame()">เข้าร่วมเกม</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Player Game View -->
+        <div id="playerGame" class="player-view">
+            <button class="back-btn" onclick="leaveGame()">← ออกจากเกม</button>
+            
+            <div class="player-info">
+                <div class="player-name" id="currentPlayerName"></div>
+                <p>คุณได้เข้าร่วมเกมแล้ว!</p>
+                <div id="onlineStatus" class="status connected">🟢 ออนไลน์</div>
+            </div>
+
+            <div class="ability-section active">
+                <h2>🔮 ใช้ความสามารถ</h2>
+                <p style="margin-bottom: 30px;">กดปุ่มด้านล่างเมื่อต้องการใช้ความสามารถ</p>
+                
+                <button class="ability-btn" id="abilityBtn" onclick="useAbility()">
+                    ✨ ใช้ความสามารถ
+                </button>
+                
+                <div id="abilityStatus" style="margin-top: 20px; font-size: 16px; opacity: 0.8;"></div>
+            </div>
+        </div>
+
+        <!-- Admin Login -->
+        <div id="adminLogin" class="admin-view">
+            <button class="back-btn" onclick="backToMenu()">← กลับ</button>
+            
+            <div class="admin-password">
+                <h2>🔐 เข้าสู่ระบบแอดมิน</h2>
+                <p style="margin-bottom: 20px;">ใส่รหัสผ่านแอดมิน</p>
+                
+                <input type="password" id="adminPass" placeholder="รหัสผ่านแอดมิน">
+                <br>
+                <button class="btn btn-danger" onclick="loginAdmin()">เข้าสู่ระบบ</button>
+                
+                <p style="margin-top: 15px; font-size: 14px; opacity: 0.7;">
+                    รหัสผ่านเริ่มต้น: <strong>admin123</strong>
+                </p>
+            </div>
+        </div>
+
+        <!-- Admin Panel -->
+        <div id="adminPanel" class="admin-view">
+            <button class="back-btn" onclick="logoutAdmin()">← ออกจากระบบ</button>
+            
+            <div class="admin-panel">
+                <h2>🎮 แผงควบคุมแอดมิน</h2>
+                
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <button class="btn btn-secondary" onclick="clearNotifications()">ล้างการแจ้งเตือน</button>
+                    <button class="btn btn-primary" onclick="resetGame()">รีเซ็ตเกม</button>
+                </div>
+
+                <div class="status connected" id="adminStatus">
+                    🟢 กำลังฟังการแจ้งเตือนแบบ Real-time
+                </div>
+
+                <div id="adminNotifications">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>กำลังโหลดข้อมูล...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let firebaseApp = null;
+        let database = null;
+        let currentPlayer = null;
+        let notificationListener = null;
+
+        function setupFirebase() {
+            const configText = document.getElementById('firebaseConfig').value.trim();
+            
+            if (!configText) {
+                alert('กรุณาใส่ Firebase Configuration');
+                return;
+            }
+
+            try {
+                const config = JSON.parse(configText);
+                
+                // Initialize Firebase
+                firebaseApp = firebase.initializeApp(config);
+                database = firebase.database();
+                
+                // Test connection
+                database.ref('.info/connected').on('value', function(snapshot) {
+                    if (snapshot.val() === true) {
+                        document.getElementById('connectionStatus').className = 'status connected';
+                        document.getElementById('connectionStatus').innerHTML = '✅ เชื่อมต่อ Firebase สำเร็จ';
+                        
+                        // Show main menu
+                        setTimeout(() => {
+                            document.getElementById('firebaseSetup').style.display = 'none';
+                            document.getElementById('mainMenu').classList.remove('hidden');
+                        }, 1000);
+                        
+                    } else {
+                        document.getElementById('connectionStatus').className = 'status disconnected';
+                        document.getElementById('connectionStatus').innerHTML = '❌ การเชื่อมต่อขาดหาย';
+                    }
+                });
+                
+                // Save config to localStorage for next time
+                localStorage.setItem('firebaseConfig', configText);
+                
+            } catch (error) {
+                alert('Firebase Configuration ไม่ถูกต้อง: ' + error.message);
+                console.error('Firebase error:', error);
+            }
+        }
+
+        // Auto-load saved config
+        window.addEventListener('load', function() {
+            const savedConfig = localStorage.getItem('firebaseConfig');
+            if (savedConfig) {
+                document.getElementById('firebaseConfig').value = savedConfig;
+            }
+        });
+
+        function showPlayerJoin() {
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('playerJoin').style.display = 'block';
+            document.getElementById('playerName').focus();
+        }
+
+        function showAdminLogin() {
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('adminLogin').style.display = 'block';
+            document.getElementById('adminPass').focus();
+        }
+
+        function backToMenu() {
+            document.querySelectorAll('.player-view, .admin-view').forEach(view => {
+                view.style.display = 'none';
+            });
+            document.getElementById('mainMenu').classList.remove('hidden');
+        }
+
+        function joinGame() {
+            const nameInput = document.getElementById('playerName');
+            const playerName = nameInput.value.trim();
+            
+            if (!playerName) {
+                alert('กรุณาใส่ชื่อของคุณ');
+                nameInput.focus();
+                return;
+            }
+
+            if (playerName.length > 20) {
+                alert('ชื่อต้องไม่เกิน 20 ตัวอักษร');
+                return;
+            }
+
+            // Create player data
+            const playerId = Date.now();
+            currentPlayer = {
+                id: playerId,
+                name: playerName,
+                joinTime: new Date().toISOString(),
+                abilityUsed: 0,
+                online: true
+            };
+
+            // Save to Firebase
+            database.ref('players/' + playerId).set(currentPlayer)
+                .then(() => {
+                    showPlayerGame(playerName);
+                    
+                    // Keep player online
+                    database.ref('players/' + playerId + '/online').onDisconnect().set(false);
+                })
+                .catch(error => {
+                    alert('ไม่สามารถเข้าร่วมเกมได้: ' + error.message);
+                });
+        }
+
+        function showPlayerGame(playerName) {
+            document.getElementById('playerJoin').style.display = 'none';
+            document.getElementById('playerGame').style.display = 'block';
+            document.getElementById('currentPlayerName').textContent = playerName;
+            
+            updateAbilityStatus();
+        }
+
+        function leaveGame() {
+            if (currentPlayer) {
+                // Remove player from Firebase
+                database.ref('players/' + currentPlayer.id).remove();
+                currentPlayer = null;
+            }
+            
+            backToMenu();
+        }
+
+        function useAbility() {
+            if (!currentPlayer) {
+                alert('เกิดข้อผิดพลาด กรุณาเข้าร่วมเกมใหม่');
+                return;
+            }
+
+            // Add notification to Firebase
+            const notification = {
+                id: Date.now(),
+                playerName: currentPlayer.name,
+                playerId: currentPlayer.id,
+                timestamp: new Date().toISOString(),
+                message: `${currentPlayer.name} ได้ใช้ความสามารถ`
+            };
+
+            database.ref('notifications').push(notification)
+                .then(() => {
+                    // Update player's ability count
+                    currentPlayer.abilityUsed++;
+                    database.ref('players/' + currentPlayer.id + '/abilityUsed').set(currentPlayer.abilityUsed);
+                    
+                    updateAbilityStatus();
+                    
+                    // UI feedback
+                    const btn = document.getElementById('abilityBtn');
+                    btn.classList.add('pulse');
+                    btn.textContent = '✅ ใช้ความสามารถแล้ว';
+                    btn.disabled = true;
+
+                    setTimeout(() => {
+                        btn.classList.remove('pulse');
+                        btn.textContent = '✨ ใช้ความสามารถ';
+                        btn.disabled = false;
+                    }, 3000);
+                })
+                .catch(error => {
+                    alert('ไม่สามารถใช้ความสามารถได้: ' + error.message);
+                });
+        }
+
+        function updateAbilityStatus() {
+            if (currentPlayer) {
+                document.getElementById('abilityStatus').textContent = 
+                    `ใช้ความสามารถไปแล้ว: ${currentPlayer.abilityUsed} ครั้ง`;
+            }
+        }
+
+        function loginAdmin() {
+            const password = document.getElementById('adminPass').value;
+            
+            if (password === 'admin123') {
+                document.getElementById('adminLogin').style.display = 'none';
+                document.getElementById('adminPanel').style.display = 'block';
+                startAdminListener();
+            } else {
+                alert('รหัสผ่านไม่ถูกต้อง');
+                document.getElementById('adminPass').focus();
+            }
+        }
+
+        function logoutAdmin() {
+            if (notificationListener) {
+                notificationListener.off();
+                notificationListener = null;
+            }
+            document.getElementById('adminPanel').style.display = 'none';
+            backToMenu();
+        }
+
+        function startAdminListener() {
+            const container = document.getElementById('adminNotifications');
+            
+            // Listen for new notifications
+            notificationListener = database.ref('notifications').orderByChild('timestamp').limitToLast(20);
+            
+            notificationListener.on('value', function(snapshot) {
+                const notifications = [];
+                snapshot.forEach(function(child) {
+                    notifications.unshift({
+                        key: child.key,
+                        ...child.val()
+                    });
+                });
+
+                if (notifications.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <h3>🔔 รอการแจ้งเตือน</h3>
+                            <p>เมื่อมีผู้เล่นใช้ความสามารถ
